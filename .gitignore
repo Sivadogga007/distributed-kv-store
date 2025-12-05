@@ -3,3 +3,7 @@ build/
 _kv_integration_test/
 kv_data/
 lsm_data/
+__pycache__/
+*.pyc
+build/
+
