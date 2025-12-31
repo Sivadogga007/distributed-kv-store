@@ -1,0 +1,34 @@
+---
+- name: Configure Bare-Metal Nodes for Distributed KV Store
+  hosts: kv_nodes
+  become: true
+  tasks:
+    - name: Install required runtime dependencies
+      apt:
+        name:
+          - liburing2
+          - liburing-dev
+          - numactl
+          - jq
+          - curl
+        state: present
+        update_cache: yes
+
+    - name: Optimize kernel sysctl network and virtual memory parameters
+      sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        state: present
+        reload: yes
+      loop:
+        - { key: 'net.core.somaxconn', value: '65535' }
+        - { key: 'net.ipv4.tcp_max_syn_backlog', value: '65535' }
+        - { key: 'vm.max_map_count', value: '262144' }
+        - { key: 'fs.file-max', value: '2097152' }
+
+    - name: Ensure KV store data directories exist
+      file:
+        path: /var/lib/kvstore/data
+        state: directory
+        owner: "{{ ansible_user }}"
+        mode: '0755'
