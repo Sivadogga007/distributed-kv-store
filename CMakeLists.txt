@@ -48,6 +48,7 @@ set(KV_TESTS
   test_resilience_retries
   test_routing_proxy
   test_auth_jwt
+  test_read_index_linearizable
 )
 
 foreach(t ${KV_TESTS})
