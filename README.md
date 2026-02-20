@@ -1,6 +1,6 @@
 # Distributed Key-Value Store & Transaction Engine
 
-[![CI & Quality Gate](https://github.com/Sivadogga007/A-distributed-kv-store/actions/workflows/ci.yml/badge.svg)](https://github.com/Sivadogga007/A-distributed-kv-store/actions/workflows/ci.yml)
+[![CI & Quality Gate](https://github.com/Sivadogga007/distributed-kv-store/actions/workflows/ci.yml/badge.svg)](https://github.com/Sivadogga007/distributed-kv-store/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://isocpp.org/)
 [![ASan/UBSan](https://img.shields.io/badge/Sanitizers-Clean-brightgreen.svg)]()
