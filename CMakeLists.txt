@@ -16,6 +16,7 @@ include_directories(
   ${CMAKE_SOURCE_DIR}/consensus
   ${CMAKE_SOURCE_DIR}/storage
   ${CMAKE_SOURCE_DIR}/kvstore
+  ${CMAKE_SOURCE_DIR}/gateway
 )
 
 # Raft carries the only non-header translation unit.
@@ -42,6 +43,11 @@ set(KV_TESTS
   test_wal
   test_bloom_filter
   test_crash_recovery
+  test_circuit_breaker
+  test_rate_limiter
+  test_resilience_retries
+  test_routing_proxy
+  test_auth_jwt
 )
 
 foreach(t ${KV_TESTS})
