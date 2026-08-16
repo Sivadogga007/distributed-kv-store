@@ -8,6 +8,7 @@
 #include <shared_mutex>
 #include <atomic>
 #include <optional>
+#include <mutex>
 #include "types.hpp"
 
 namespace lsm {

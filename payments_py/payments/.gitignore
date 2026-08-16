@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+CMakeFiles/
+CMakeCache.txt
+*.cmake
+Makefile
+*.o
+*.a
+*.dylib
+*.so
+.DS_Store
