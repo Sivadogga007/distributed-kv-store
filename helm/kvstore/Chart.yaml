@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kvstore
+description: A high-performance distributed key-value store with Raft consensus and LSM-tree storage
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

@@ -1,0 +1,78 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 1,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "title": "Throughput (RPS)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(kvstore_requests_total[1m])) by (op)",
+          "legendFormat": "{{op}} RPS"
+        }
+      ]
+    },
+    {
+      "title": "p50 / p99 Latency (ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(kvstore_request_duration_seconds_bucket[1m])) by (le)) * 1000",
+          "legendFormat": "p50 Latency (ms)"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(kvstore_request_duration_seconds_bucket[1m])) by (le)) * 1000",
+          "legendFormat": "p99 Latency (ms)"
+        }
+      ]
+    },
+    {
+      "title": "Raft Leader Elections & Term Changes",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(kvstore_raft_current_term)",
+          "legendFormat": "Current Term"
+        }
+      ]
+    },
+    {
+      "title": "LSM Compaction Throughput (MB/s)",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        {
+          "expr": "rate(kvstore_lsm_compacted_bytes_total[1m]) / (1024 * 1024)",
+          "legendFormat": "Compaction MB/s"
+        }
+      ]
+    },
+    {
+      "title": "LSM Write Amplification Factor",
+      "type": "gauge",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        {
+          "expr": "kvstore_lsm_write_amplification_ratio",
+          "legendFormat": "Write Amp Factor"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["kvstore", "raft", "lsm"],
+  "time": { "from": "now-15m", "to": "now" },
+  "timepicker": {},
+  "timezone": "",
+  "title": "Distributed KV Store Performance & Correctness",
+  "version": 1
+}

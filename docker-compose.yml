@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  raft-node-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kv-node-1
+    command: ["--node-id=1", "--port=7001", "--peers=kv-node-2:7002,kv-node-3:7003", "--data-dir=/data/node1"]
+    ports:
+      - "8001:8080"
+      - "7001:7001"
+    volumes:
+      - node1-data:/data/node1
+    networks:
+      - kvnet
+
+  raft-node-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kv-node-2
+    command: ["--node-id=2", "--port=7002", "--peers=kv-node-1:7001,kv-node-3:7003", "--data-dir=/data/node2"]
+    ports:
+      - "8002:8080"
+      - "7002:7002"
+    volumes:
+      - node2-data:/data/node2
+    networks:
+      - kvnet
+
+  raft-node-3:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kv-node-3
+    command: ["--node-id=3", "--port=7003", "--peers=kv-node-1:7001,kv-node-2:7002", "--data-dir=/data/node3"]
+    ports:
+      - "8003:8080"
+      - "7003:7003"
+    volumes:
+      - node3-data:/data/node3
+    networks:
+      - kvnet
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kv-gateway
+    command: ["--gateway", "--port=8080", "--backends=kv-node-1:8080,kv-node-2:8080,kv-node-3:8080"]
+    ports:
+      - "8080:8080"
+    depends_on:
+      - raft-node-1
+      - raft-node-2
+      - raft-node-3
+    networks:
+      - kvnet
+
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: kv-prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - kvnet
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: kv-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - kvnet
+
+networks:
+  kvnet:
+    driver: bridge
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:

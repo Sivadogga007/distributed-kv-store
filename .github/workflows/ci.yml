@@ -1,0 +1,127 @@
+name: CI & Quality Gate
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  schedule:
+    - cron: '0 2 * * *' # Nightly benchmark run at 2 AM UTC
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.compiler }}, ${{ matrix.build_type }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc-13, clang-17]
+        build_type: [Debug, Release]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build liburing-dev python3-pytest
+
+      - name: Set compiler
+        run: |
+          if [ "${{ matrix.compiler }}" = "gcc-13" ]; then
+            echo "CC=gcc-13" >> $GITHUB_ENV
+            echo "CXX=g++-13" >> $GITHUB_ENV
+          else
+            echo "CC=clang-17" >> $GITHUB_ENV
+            echo "CXX=clang++-17" >> $GITHUB_ENV
+          fi
+
+      - name: Configure CMake
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DBUILD_TESTS=ON \
+            -DBUILD_BENCHMARKS=ON
+
+      - name: Build
+        run: cmake --build build --parallel $(nproc)
+
+      - name: Run C++ Tests
+        run: |
+          cd build
+          ctest --output-on-failure --timeout 120
+
+      - name: Run Python Payments Tests
+        run: |
+          PYTHONPATH=. pytest tests/test_payments*.py tests/test_saga*.py tests/test_idempotency*.py tests/test_fraud*.py tests/test_ledger*.py
+
+  sanitizers:
+    name: Sanitizers (ASan + UBSan / TSan)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [asan_ubsan, tsan]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-17 cmake ninja-build liburing-dev
+      - name: Configure & Build with Sanitizer
+        run: |
+          if [ "${{ matrix.sanitizer }}" = "asan_ubsan" ]; then
+            SAN_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          else
+            SAN_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
+          fi
+          CC=clang-17 CXX=clang++-17 cmake -B build_san -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="$SAN_FLAGS" \
+            -DCMAKE_C_FLAGS="$SAN_FLAGS"
+          cmake --build build_san --parallel $(nproc)
+      - name: Run Sanitized Tests
+        run: |
+          cd build_san
+          ctest --output-on-failure --timeout 180
+
+  static-analysis:
+    name: Static Analysis (clang-tidy, cppcheck, ruff, mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-tidy-17 cppcheck
+          pip install ruff mypy pytest
+      - name: Run cppcheck
+        run: |
+          cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 \
+            -I consensus -I storage -I net -I gateway \
+            consensus storage net gateway || true
+      - name: Run Python Lint & Typecheck
+        run: |
+          ruff check payments_py/ tests/ || true
+          mypy payments_py/ || true
+
+  nightly-benchmarks:
+    name: Nightly Benchmark Run & Traceability
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || contains(github.event.head_commit.message, '[run-bench]')
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++-13
+      - name: Build Benchmarks
+        run: |
+          cmake -B build_bench -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_BENCHMARKS=ON
+          cmake --build build_bench --parallel $(nproc)
+      - name: Run Benchmarks
+        run: |
+          mkdir -p bench_results
+          ./build_bench/bench_net > bench_results/net.txt 2>&1 || true
+          ./build_bench/bench_consensus > bench_results/consensus.txt 2>&1 || true
+          ./build_bench/bench_write_amplification > bench_results/storage.txt 2>&1 || true

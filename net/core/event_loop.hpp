@@ -1,6 +1,9 @@
 #ifndef ASYNC_SERVER_EVENT_LOOP_HPP
 #define ASYNC_SERVER_EVENT_LOOP_HPP
 
+#if defined(__linux__)
+#include <linux/time_types.h>
+#endif
 #include <string>
 #include <memory>
 #include <functional>
@@ -511,7 +514,20 @@ public:
         while (running_) {
             // Reap completion queue entries
             struct io_uring_cqe* cqe = nullptr;
-            int ret = static_cast<int>(syscall(__NR_io_uring_enter, ring_fd_, 0, 1, IORING_ENTER_GETEVENTS, nullptr));
+            // Bounded wait. Previously this passed min_complete=1 with no timeout,
+            // so the thread blocked inside io_uring_enter forever when no
+            // completion arrived -- stop() would clear running_ but the loop
+            // never woke to observe it, hanging join(). A 10ms timespec matches
+            // the poll/epoll reactors and makes shutdown deterministic.
+            __kernel_timespec ts{};
+            ts.tv_sec = 0;
+            ts.tv_nsec = 10 * 1000 * 1000;  // 10 ms
+            int ret = static_cast<int>(syscall(__NR_io_uring_enter, ring_fd_, 0, 1,
+                                               IORING_ENTER_GETEVENTS | IORING_ENTER_EXT_ARG,
+                                               &ts));
+            if (ret < 0 && (errno == ETIME || errno == EINTR || errno == EAGAIN)) {
+                continue;  // timed out with no completions: re-check running_
+            }
             if (ret < 0 && errno != EINTR && errno != EAGAIN) {
                 if (!running_) break;
             }
